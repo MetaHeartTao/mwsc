@@ -31,7 +31,7 @@ set-env VISUAL nvim
 set-env LESS '-R -F -X -i'
 
 # 2. PATH：前置常用目录，去掉不存在的目录和重复项
-set paths = [~/.local/bin ~/go/bin /opt/miniconda3/bin /var/lib/snapd/snap/bin $@paths]
+set paths = [~/.local/bin ~/.npm-global/lib ~/.npm-global/bin ~/go/bin /opt/miniconda3/bin /var/lib/snapd/snap/bin $@paths]
 var seen = [&]
 set paths = [(for p $paths {
     if (and (path:is-dir $p) (not (has-key $seen $p))) {
@@ -109,13 +109,13 @@ fn !   { cd .. }
 fn !!  { cd ../.. }
 fn !!! { cd ../../.. }
 
-fn del {|@a| e:trash-put $@a }    # 恢复：trash-list / trash-restore
-fn fe  {|@a| try { e:nvim (e:fzf $@a) } catch { } }   # Esc 取消
-fn ex  {|f| e:bsdtar -xf $f }     # 支持 tar.gz/xz/bz2/zst、zip、7z 等
-
-fn py   {|@a| e:python  $@a }
-fn ipy  {|@a| e:ipython $@a }
-fn pipi {|@a| e:python -m pip install $@a }
+fn del   {|@a| e:trash-put $@a }    # 恢复：trash-list / trash-restore
+fn fe    {|@a| try { e:nvim (e:fzf $@a) } catch { } }   # Esc 取消
+fn ex    {|f| e:bsdtar -xf $f }     # 支持 tar.gz/xz/bz2/zst、zip、7z 等
+fn emacs {|@a| e:neomacs $@a }
+fn py    {|@a| e:python  $@a }
+fn ipy   {|@a| e:ipython $@a }
+fn pipi  {|@a| e:python -m pip install $@a }
 
 # 7. 本机私有配置（token、代理等，不放进 git）
 var local-rc = ~/.config/elvish/local.elv
@@ -140,21 +140,21 @@ fn psub {|&suffix=''|
     put $tmp
 }
 
-# 注册钩子：每当整行命令执行完毕、准备显示下一次提示符时，自动清理所有临时文件
+# 注册钩子：每当整行命令执行完毕、准备显示下一次提示符时，自动清理所有临时文件。用法示例：
+# 1. 通用命令输出对比：diff (sort file1.txt | psub) (sort file2.txt | psub)
+# 2. 对比远程 JSON 接口：diff (curl -s https://example.com | jq . | psub) (curl -s https://example.com | jq . | psub)
+# 3. 带后缀名使用：some-tool (generate-data | psub &suffix=.json)
 set edit:before-readline = [$@edit:before-readline {
     if (not-eq $-psub-files []) {
         rm -f $@-psub-files
         set -psub-files = []
     }
 }]
-# 使用示例：
-# 1. 通用命令输出对比：diff (sort file1.txt | psub) (sort file2.txt | psub)
-# 2. 对比远程 JSON 接口：diff (curl -s https://example.com | jq . | psub) (curl -s https://example.com | jq . | psub)
-# 3. 带后缀名使用：some-tool (generate-data | psub &suffix=.json)
 
-fn rec {|@args|
+fn elv_record {|@args|
     var timestamp = (date +%Y%m%d_%H%M%S)
     var filename = "output_"$timestamp".mp4"
-    echo "开始录制到: "$filename" (按 Ctrl+C 停止)"
-    wf-recorder -a -f $filename $@args
+    var audio_source = (pactl get-default-sink)".monitor"
+    echo "开始录制到: "$filename" (音频源: "$audio_source", 按 Ctrl+C 停止)"
+    wf-recorder --audio=$audio_source -f $filename $@args
 }
